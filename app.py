@@ -8,28 +8,28 @@ import streamlit as st
 from src.features import build_features
 
 st.set_page_config(page_title="Utility Anomaly Detector", layout="wide")
-st.title("Utility Anomaly Detector — Agua y Energía")
-st.caption("Detección de fugas y picos anómalos con Isolation Forest + comparativa frente a Z-score.")
+st.title("Utility Anomaly Detector — Water & Energy")
+st.caption("Leak and spike detection using Isolation Forest vs. Z-score baseline.")
 
 DATA_PATH = Path("data/utility_consumption.csv")
 MODEL_PATH = Path("models/isolation_forest.pkl")
 
 if not DATA_PATH.exists():
-    st.error("No se encontró data/utility_consumption.csv. Ejecuta antes src/generate_data.py.")
+    st.error("data/utility_consumption.csv not found. Please run src/generate_data.py first.")
     st.stop()
 
 df_raw = pd.read_csv(DATA_PATH)
-uploaded = st.sidebar.file_uploader("Subir CSV propio (opcional)", type=["csv"])
+uploaded = st.sidebar.file_uploader("Upload custom CSV (optional)", type=["csv"])
 if uploaded is not None:
     df_raw = pd.read_csv(uploaded)
 
 metric_choice = st.sidebar.selectbox(
-    "Variable a inspeccionar",
+    "Metric to inspect",
     options=["water_lph", "energy_kwh"],
-    format_func=lambda x: "Agua (L/h)" if x == "water_lph" else "Energía (kWh)",
+    format_func=lambda x: "Water (L/h)" if x == "water_lph" else "Energy (kWh)",
 )
-contamination = st.sidebar.slider("Sensibilidad / Contamination", 0.005, 0.10, 0.025, 0.005)
-use_saved_model = st.sidebar.checkbox("Usar modelo guardado (models/isolation_forest.pkl)", value=True)
+contamination = st.sidebar.slider("Sensitivity / Contamination", 0.005, 0.10, 0.025, 0.005)
+use_saved_model = st.sidebar.checkbox("Use saved model (models/isolation_forest.pkl)", value=True)
 
 feat_df = build_features(df_raw)
 feature_cols = [
@@ -48,7 +48,7 @@ feature_cols = [
 
 missing_cols = [c for c in feature_cols if c not in feat_df.columns]
 if missing_cols:
-    st.error(f"Faltan columnas requeridas en el CSV: {missing_cols}")
+    st.error(f"Missing required columns in CSV: {missing_cols}")
     st.stop()
 
 if use_saved_model and MODEL_PATH.exists() and np.isclose(contamination, 0.025):
@@ -66,16 +66,16 @@ feat_df["is_pred_anomaly"] = (preds == -1).astype(int)
 
 anomalies = feat_df[feat_df["is_pred_anomaly"] == 1]
 c1, c2, c3 = st.columns(3)
-c1.metric("Registros analizados", f"{len(feat_df):,}")
-c2.metric("Alertas detectadas", f"{len(anomalies):,}")
-c3.metric("% Anomalías", f"{feat_df['is_pred_anomaly'].mean() * 100:.2f}%")
+c1.metric("Records analyzed", f"{len(feat_df):,}")
+c2.metric("Detected alerts", f"{len(anomalies):,}")
+c3.metric("% Anomalies", f"{feat_df['is_pred_anomaly'].mean() * 100:.2f}%")
 
 if metric_choice == "water_lph":
     excess_water = (anomalies["water_lph"] - anomalies["water_lph_roll_mean_24h"]).clip(lower=0).sum()
-    st.info(f"Exceso estimado sobre media móvil 24h: **{excess_water:,.0f} L** acumulados en alertas.")
+    st.info(f"Estimated excess over 24h rolling mean: **{excess_water:,.0f} L** across flagged alerts.")
 else:
     excess_energy = (anomalies["energy_kwh"] - anomalies["energy_kwh_roll_mean_24h"]).clip(lower=0).sum()
-    st.info(f"Exceso estimado sobre media móvil 24h: **{excess_energy:,.1f} kWh** acumulados en alertas.")
+    st.info(f"Estimated excess over 24h rolling mean: **{excess_energy:,.1f} kWh** across flagged alerts.")
 
 fig = go.Figure()
 fig.add_trace(
@@ -83,7 +83,7 @@ fig.add_trace(
         x=feat_df["timestamp"],
         y=feat_df[metric_choice],
         mode="lines",
-        name="Consumo",
+        name="Consumption",
         line=dict(color="#1f77b4", width=1.5),
     )
 )
@@ -92,14 +92,14 @@ fig.add_trace(
         x=anomalies["timestamp"],
         y=anomalies[metric_choice],
         mode="markers",
-        name="Anomalía detectada",
+        name="Detected anomaly",
         marker=dict(color="#d62728", size=7),
     )
 )
-fig.update_layout(height=450, xaxis_title="Fecha/Hora", yaxis_title=metric_choice, hovermode="x unified")
+fig.update_layout(height=450, xaxis_title="Timestamp", yaxis_title=metric_choice, hovermode="x unified")
 st.plotly_chart(fig, use_container_width=True)
 
-st.subheader("Últimas alertas detectadas")
+st.subheader("Latest detected alerts")
 cols_show = ["timestamp", "water_lph", "energy_kwh", "water_lph_zscore_24h", "energy_kwh_zscore_24h"]
 if "anomaly_type" in feat_df.columns:
     cols_show.append("anomaly_type")
