@@ -61,18 +61,18 @@ def train_and_evaluate(
         metrics(f"IsolationForest (cont={contamination})", y_iso),
     ])
 
-    print("\n=== Comparativa de modelos ===")
+    print("\n=== Model Comparative ===")
     print(results.to_string(index=False))
 
-    print("\n=== Matriz de confusión (Isolation Forest) ===")
+    print("\n=== Confusion Matrix (Isolation Forest) ===")
     print(confusion_matrix(y_true, y_iso))
 
-    print("\n=== Reporte detallado (Isolation Forest) ===")
+    print("\n=== Detailed Report (Isolation Forest) ===")
     print(classification_report(y_true, y_iso, digits=3, zero_division=0))
 
     Path(model_path).parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"model": model, "features": feature_cols}, model_path)
-    print(f"Modelo guardado en {model_path}")
+    print(f"Model saved to {model_path}")
 
 
 if __name__ == "__main__":
